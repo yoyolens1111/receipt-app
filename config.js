@@ -13,7 +13,7 @@ window.APP_CONFIG = {
   // 網站金鑰是公開識別碼；不要把 Secret key 或服務帳戶金鑰放在這裏。
   APP_CHECK_SITE_KEY: '6Lex1jcuAAAAADW0Xqo3hEXWsSTGXdPxKke093rN',
   // AI 型號：如 Google 推出新型號或舊型號停用，在這裏更改（Firebase 後台 AI Logic 頁面有列出可用型號）
-  GEMINI_MODEL: 'gemini-2.5-flash',
+  GEMINI_MODEL: 'gemini-3.5-flash-lite',
   // 後備方法（只在 Firebase AI Logic 用不到時才填）：Google AI Studio 的 Gemini API key。
   // 必須在 Google Cloud 把這條 key 限制為只限網站 yoyolens1111.github.io 及只限 Generative Language API。
   GEMINI_API_KEY: ''

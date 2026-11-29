@@ -8,7 +8,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gst
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { getAI, getGenerativeModel, GoogleAIBackend, AgentPlatformBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
-import { docScan, detectBox } from './scan.js?v=18';
+import { docScan, detectBox } from './scan.js?v=19';
 
 const CATS=[
   {id:'food',zh:'餐飲食物',code:'6110',acct:'膳食及招待費'},
@@ -35,7 +35,7 @@ const fmtCur=(n,c)=>sym(c)+(n||0).toLocaleString('en-US',{maximumFractionDigits:
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 
-let auth=null,db=null,aiRoot=null,me=null,MODELS=['gemini-2.5-flash'],GEMINI_KEY='',CFG_KEY='';
+let auth=null,db=null,aiRoot=null,me=null,MODELS=['gemini-3.5-flash-lite'],GEMINI_KEY='',CFG_KEY='';
 const modelCache={};
 let fbApp=null,AI_SOURCE='vertex';
 // AI 來源：'vertex' = Firebase Vertex AI（香港可用，需 Blaze 方案）；'key' = Google AI Studio 金鑰（香港不支援）
@@ -739,7 +739,7 @@ $('loginForm').onsubmit=async e=>{
     try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){db=initializeFirestore(app,{})}
     fbApp=app;
     CFG_KEY=GEMINI_KEY=(cfg.GEMINI_API_KEY||'').trim();
-    MODELS=[cfg.GEMINI_MODEL||'gemini-2.5-flash'];
+    MODELS=[cfg.GEMINI_MODEL||'gemini-3.5-flash-lite'];
     onAuthStateChanged(auth,u=>{if(u)startApp(u);else{me=null;unsubs.forEach(f=>f());unsubs=[];rows=[];loaded=false;showView('loginView')}});
   }
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -88,7 +88,7 @@ Firebase AI Logic 已強制執行 App Check 時，Web App 必須先取得有效�
 
 程式會在 Firebase Auth、Firestore 及 AI Logic 之前初始化 App Check，並設定 `isTokenAutoRefreshEnabled: true`。Firebase AI Logic SDK 會自動把有效 App Check token 連同請求送出。
 
-Agent Platform Gemini API 使用 `global` 端點（SDK 12.17.0+ 的 `AgentPlatformBackend`）；這可避免舊 `VertexAIBackend` 預設 `us-central1` 而令新 Gemini 型號回傳 404。收據辨識仍固定使用 `config.js` 指定的 `gemini-2.5-flash`，不會自動轉用另一個 Vertex 模型。
+Agent Platform Gemini API 使用 `global` 端點（SDK 12.17.0+ 的 `AgentPlatformBackend`）；這可避免舊 `VertexAIBackend` 預設 `us-central1` 而令新 Gemini 型號回傳 404。收據辨識固定使用 `config.js` 指定的 `gemini-3.5-flash-lite`，不會自動轉用另一個 Agent Platform 模型。原本的 `gemini-2.5-flash` 已於 2026-10-20 在 Agent Platform 停用，Firebase 官方指定以 `gemini-3.5-flash-lite` 取代。
 
 ### 本機開發（只限測試）
 
