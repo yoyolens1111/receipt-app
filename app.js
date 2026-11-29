@@ -7,8 +7,8 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/fireba
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { getAI, getGenerativeModel, GoogleAIBackend, VertexAIBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
-import { docScan, detectBox } from './scan.js?v=17';
+import { getAI, getGenerativeModel, GoogleAIBackend, AgentPlatformBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
+import { docScan, detectBox } from './scan.js?v=18';
 
 const CATS=[
   {id:'food',zh:'餐飲食物',code:'6110',acct:'膳食及招待費'},
@@ -39,13 +39,13 @@ let auth=null,db=null,aiRoot=null,me=null,MODELS=['gemini-2.5-flash'],GEMINI_KEY
 const modelCache={};
 let fbApp=null,AI_SOURCE='vertex';
 // AI 來源：'vertex' = Firebase Vertex AI（香港可用，需 Blaze 方案）；'key' = Google AI Studio 金鑰（香港不支援）
-const aiRootFor=src=>{try{return getAI(fbApp,{backend:src==='vertex'?new VertexAIBackend():new GoogleAIBackend()})}catch(e){console.warn('AI unavailable',e);return null}};
+const aiRootFor=src=>{try{return getAI(fbApp,{backend:src==='vertex'?new AgentPlatformBackend('global'):new GoogleAIBackend()})}catch(e){console.warn('AI unavailable',e);return null}};
 const modelFor=m=>{const k=curSrc()+'|'+m;if(!modelCache[k]){const root=aiRootFor(curSrc());if(!root)throw new Error('AI not configured');modelCache[k]=getGenerativeModel(root,{model:m,generationConfig:{responseMimeType:'application/json',temperature:0.1}})}return modelCache[k]};
 let SRC_NOW=null; // 本次讀取實際使用的來源（自動後備時會暫時改變）
 const curSrc=()=>SRC_NOW||AI_SOURCE;
 const useKey=()=>curSrc()==='key'&&!!GEMINI_KEY;
 const aiStatus=e=>e?.customErrorData?.status||(/\[(\d{3})/.exec(String(e?.message||''))||[])[1]*1||0;
-const isAppCheckErr=e=>{const m=String(e?.message||e||'');return aiStatus(e)===401||/app[ -]?check|invalid app attestation|AI\/fetch-error/i.test((e?.code||'')+' '+m)};
+const isAppCheckErr=e=>{const m=(e?.code||'')+' '+String(e?.message||e||'');return /firebase app check token is invalid|app[ -]?check.*(?:invalid|expired|missing)|invalid app attestation/i.test(m)||(aiStatus(e)===401&&/app[ -]?check/i.test(m))};
 let rows=[],reports=[],loaded=false,unsubs=[];
 let settings={rates:{...DEFAULT_RATES},accounts:{},photoQuality:'standard',scan:true};
 let tab='receipts',statusF='all',q='',filter=null,openReport=null,newRepOpen=false;
@@ -431,7 +431,7 @@ async function handleFile(file){
   readAi(r.blob);
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-// 繁忙（503/500/429）時：同一型號等一陣再試，再唔得就換下一個型號
+// 繁忙（503/500/429）時：同一型號等一陣再試；Vertex 固定使用設定的型號，不自動更換
 // 用金鑰查詢 Google 現時提供的 Gemini 型號，優先用較新、穩定的 flash 型號
 let discovered=null;
 async function discoverModels(){
@@ -468,7 +468,7 @@ async function callAi(b64,onStatus){
 }
 async function callAiSrc(b64,onStatus){
   let lastErr;
-  const models=await discoverModels();
+  const models=useKey()?await discoverModels():MODELS;
   for(const m of models){
     onStatus?.('正在讀取及翻譯…（'+m+'）');
     for(let attempt=0;attempt<2;attempt++){
@@ -739,7 +739,7 @@ $('loginForm').onsubmit=async e=>{
     try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){db=initializeFirestore(app,{})}
     fbApp=app;
     CFG_KEY=GEMINI_KEY=(cfg.GEMINI_API_KEY||'').trim();
-    MODELS=[...new Set([cfg.GEMINI_MODEL||'gemini-2.5-flash','gemini-2.5-flash-lite','gemini-flash-latest'])];
+    MODELS=[cfg.GEMINI_MODEL||'gemini-2.5-flash'];
     onAuthStateChanged(auth,u=>{if(u)startApp(u);else{me=null;unsubs.forEach(f=>f());unsubs=[];rows=[];loaded=false;showView('loginView')}});
   }
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

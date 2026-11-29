@@ -88,6 +88,8 @@ Firebase AI Logic 已強制執行 App Check 時，Web App 必須先取得有效�
 
 程式會在 Firebase Auth、Firestore 及 AI Logic 之前初始化 App Check，並設定 `isTokenAutoRefreshEnabled: true`。Firebase AI Logic SDK 會自動把有效 App Check token 連同請求送出。
 
+Agent Platform Gemini API 使用 `global` 端點（SDK 12.17.0+ 的 `AgentPlatformBackend`）；這可避免舊 `VertexAIBackend` 預設 `us-central1` 而令新 Gemini 型號回傳 404。收據辨識仍固定使用 `config.js` 指定的 `gemini-2.5-flash`，不會自動轉用另一個 Vertex 模型。
+
 ### 本機開發（只限測試）
 
 不要把 `localhost` 加到正式 reCAPTCHA key。需要本機測試時，可按 Firebase 官方 App Check debug provider 指引，在初始化前暫時設定 debug token，再到 Console 註冊該 token；完成後刪除。Debug token 不可寫入 Git、正式網站或分享給其他人。
