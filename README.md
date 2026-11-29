@@ -55,7 +55,7 @@ Firebase 免費容量約 1GB。容量用到 80% 時，App 會提醒你備份。
 - [x] Firestore（asia-east2）及 `firestore.rules` 規則
 - [x] AI Logic：Gemini Developer API
 - [x] Google AI Studio 金鑰（只限 Gemini API）
-- [ ] App Check：為「小票簿」Web App 註冊 reCAPTCHA Enterprise，並把網站金鑰填入 `config.js`
+- [x] App Check：為「小票簿」Web App 註冊 reCAPTCHA Enterprise，並把網站金鑰填入 `config.js`
 - [x] Blaze 方案、Vertex AI（Agent Platform Gemini API）
 - [ ] 搬網站到 Firebase Hosting
 
