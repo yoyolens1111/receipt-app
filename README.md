@@ -55,7 +55,8 @@ Firebase 免費容量約 1GB。容量用到 80% 時，App 會提醒你備份。
 - [x] Firestore（asia-east2）及 `firestore.rules` 規則
 - [x] AI Logic：Gemini Developer API
 - [x] Google AI Studio 金鑰（只限 Gemini API）
-- [ ] Blaze 方案、Vertex AI（Agent Platform Gemini API）
+- [ ] App Check：為「小票簿」Web App 註冊 reCAPTCHA Enterprise，並把網站金鑰填入 `config.js`
+- [x] Blaze 方案、Vertex AI（Agent Platform Gemini API）
 - [ ] 搬網站到 Firebase Hosting
 
 ### 新增同事帳戶
@@ -70,6 +71,34 @@ Firebase 免費容量約 1GB。容量用到 80% 時，App 會提醒你備份。
 2. 設定預算提醒，例如每月 HK$20。注意：預算只會提醒，不會自動停止收費。
 3. 打開 **AI Logic** → **設定** → 在「Agent Platform Gemini API」按 **啟用必要的 API**。
 4. 在小票簿的「設定」，把 AI 來源揀為 **Firebase Vertex AI**。
+
+## App Check（Firebase AI Logic 必須）
+
+Firebase AI Logic 已強制執行 App Check 時，Web App 必須先取得有效的 App Check token；這與登入帳戶的 Firebase Auth token 是兩樣東西，也不是更換 Gemini API key 可以代替。
+
+### 正式環境設定
+
+1. Firebase Console → **App Check** → **應用程式**。
+2. 在「小票簿」Web App 按 **註冊**，認證供應商選 **reCAPTCHA Enterprise**。
+3. 建立／選用一條 **網站型（score-based）** reCAPTCHA Enterprise key，正式網域加入：
+   - `yoyolens1111.github.io`
+   - 如果稍後啟用 Firebase Hosting，再加入 `receipt-app-172f6.web.app` 及 `receipt-app-172f6.firebaseapp.com`
+4. 完成註冊後，複製 **網站金鑰（site key）**，填入 `config.js` 的 `APP_CHECK_SITE_KEY`。網站金鑰可以公開；不要填 Secret key、API secret 或服務帳戶 JSON。
+5. 發佈後回到 **App Check → API → Firebase AI Logic**，確認「已驗證的要求」開始增加。不要以永久關閉強制執行作修復。
+
+程式會在 Firebase Auth、Firestore 及 AI Logic 之前初始化 App Check，並設定 `isTokenAutoRefreshEnabled: true`。Firebase AI Logic SDK 會自動把有效 App Check token 連同請求送出。
+
+### 本機開發（只限測試）
+
+不要把 `localhost` 加到正式 reCAPTCHA key。需要本機測試時，可按 Firebase 官方 App Check debug provider 指引，在初始化前暫時設定 debug token，再到 Console 註冊該 token；完成後刪除。Debug token 不可寫入 Git、正式網站或分享給其他人。
+
+### 驗收清單
+
+1. 電腦 Chrome／Edge：強制重新整理，登入，上載測試收據，確認商戶、金額、日期、類別自動填入。
+2. iPhone Safari：關閉舊分頁後重新開啟正式網址，登入並測試同一張收據。
+3. iPhone PWA：完全關閉 PWA，再從主畫面開啟；如仍是舊版，移除後重新「加至主畫面」，再測試。
+4. 三種環境均確認技術資料沒有 `401`、`AI/fetch-error` 或 `Firebase App Check token is invalid`。
+5. Firebase Console → App Check → API → Firebase AI Logic，確認測試請求列為已驗證。
 
 ## 搬網站到 Firebase Hosting（日後）
 所需設定（`firebase.json`、`.firebaserc`、`.github/workflows/firebase-hosting.yml`）已經準備好，只差一條部署金鑰：

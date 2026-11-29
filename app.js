@@ -1,13 +1,14 @@
 /* 小票簿 — 公司雜費收據記錄 (PWA)
  * 登入：Firebase Authentication（電郵＋密碼）
  * 資料：Cloud Firestore（即時同步；相片壓縮後存於 Firestore，免費 Spark 方案即可）
- * AI：Firebase AI Logic → Gemini Developer API（免費額度，API key 不會出現在 App 內）
+ * AI：Firebase AI Logic → Vertex AI（App Check 保護；不在 App 內保存私密憑證）
  */
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
-import { getAI, getGenerativeModel, GoogleAIBackend, VertexAIBackend } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-ai.js';
-import { docScan, detectBox } from './scan.js?v=16';
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { getAI, getGenerativeModel, GoogleAIBackend, VertexAIBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
+import { docScan, detectBox } from './scan.js?v=17';
 
 const CATS=[
   {id:'food',zh:'餐飲食物',code:'6110',acct:'膳食及招待費'},
@@ -44,6 +45,7 @@ let SRC_NOW=null; // 本次讀取實際使用的來源（自動後備時會暫�
 const curSrc=()=>SRC_NOW||AI_SOURCE;
 const useKey=()=>curSrc()==='key'&&!!GEMINI_KEY;
 const aiStatus=e=>e?.customErrorData?.status||(/\[(\d{3})/.exec(String(e?.message||''))||[])[1]*1||0;
+const isAppCheckErr=e=>{const m=String(e?.message||e||'');return aiStatus(e)===401||/app[ -]?check|invalid app attestation|AI\/fetch-error/i.test((e?.code||'')+' '+m)};
 let rows=[],reports=[],loaded=false,unsubs=[];
 let settings={rates:{...DEFAULT_RATES},accounts:{},photoQuality:'standard',scan:true};
 let tab='receipts',statusF='all',q='',filter=null,openReport=null,newRepOpen=false;
@@ -495,7 +497,8 @@ async function readAi(blob){
     console.warn(e);
     const st=aiStatus(e),msg=String(e?.message||e||'');
     box.className='ai err';
-    const title=/location is not supported/i.test(msg)?'Google 免費 Gemini API 不支援香港地區，請到設定把「AI 來源」改為 Firebase Vertex AI'
+    const title=isAppCheckErr(e)?'App Check 驗證失敗：請重新整理後再試；如持續出現，請檢查正式網域及 reCAPTCHA Enterprise 設定'
+      :/location is not supported/i.test(msg)?'Google 免費 Gemini API 不支援香港地區，請到設定把「AI 來源」改為 Firebase Vertex AI'
       :/genai config not found/i.test(msg)?(GEMINI_KEY?'AI 未能使用：Firebase Vertex AI 未開通（需要 Blaze），而 AI Studio 金鑰在此地區亦用不到':'Firebase Vertex AI 未開通（需要 Blaze）。如身處韓國等地區，可在設定貼上 AI Studio 金鑰')
       :AI_SOURCE==='vertex'&&(/billing|blaze|pay-as-you-go|Vertex AI API|aiplatform|SERVICE_DISABLED|has not been used/i.test(msg)||st===403)?'Firebase Vertex AI 未啟用：需要升級 Blaze 方案並啟用 API'
       :st===504?'AI 回應太慢（Google 伺服器繁忙）'
@@ -723,6 +726,15 @@ $('loginForm').onsubmit=async e=>{
   if(!cfg.firebase?.apiKey||/YOUR_/.test(cfg.firebase.apiKey)){showView('setupView')}
   else{
     const app=initializeApp(cfg.firebase);
+    const appCheckSiteKey=String(cfg.APP_CHECK_SITE_KEY||'').trim();
+    if(appCheckSiteKey){
+      initializeAppCheck(app,{
+        provider:new ReCaptchaEnterpriseProvider(appCheckSiteKey),
+        isTokenAutoRefreshEnabled:true
+      });
+    }else{
+      console.error('Firebase App Check 尚未設定：請在 config.js 填入 reCAPTCHA Enterprise site key。');
+    }
     auth=getAuth(app);
     try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){db=initializeFirestore(app,{})}
     fbApp=app;

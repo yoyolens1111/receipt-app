@@ -9,6 +9,9 @@ window.APP_CONFIG = {
     messagingSenderId: '347525525996',
     appId: '1:347525525996:web:0fdbc49b1b4a23042d10c9'
   },
+  // Firebase App Check → 小票簿（Web）→ reCAPTCHA Enterprise 的網站金鑰。
+  // 網站金鑰是公開識別碼；不要把 Secret key 或服務帳戶金鑰放在這裏。
+  APP_CHECK_SITE_KEY: '6Lex1jcuAAAAADW0Xqo3hEXWsSTGXdPxKke093rN',
   // AI 型號：如 Google 推出新型號或舊型號停用，在這裏更改（Firebase 後台 AI Logic 頁面有列出可用型號）
   GEMINI_MODEL: 'gemini-2.5-flash',
   // 後備方法（只在 Firebase AI Logic 用不到時才填）：Google AI Studio 的 Gemini API key。
