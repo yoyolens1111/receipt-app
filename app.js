@@ -8,7 +8,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gst
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { getAI, getGenerativeModel, GoogleAIBackend, AgentPlatformBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
-import { docScan, detectBox } from './scan.js?v=19';
+import { docScan, detectBox } from './scan.js?v=20';
 
 const CATS=[
   {id:'food',zh:'餐飲食物',code:'6110',acct:'膳食及招待費'},
@@ -588,7 +588,7 @@ function openDetail(id){
       <button class="primary" id="dToggle">${r.status==='done'?'改回待報銷':'標記已報銷'}</button>
     </div>`;
   $('detScrim').hidden=false;
-  if(r.hasPhoto)getDoc(doc(db,'photos',id)).then(s=>{const d=s.exists()&&s.data()?.data;if(d&&$('dImg')){$('dImg').src=d;$('dImg').onclick=()=>{const w=window.open();if(w)w.document.write('<img src="'+d+'" style="max-width:100%">')}}}).catch(()=>{});
+  if(r.hasPhoto)getDoc(doc(db,'photos',id)).then(s=>{const d=s.exists()&&s.data()?.data;if(d&&$('dImg')){$('dImg').src=d;$('dImg').onclick=()=>openViewer(d)}}).catch(()=>{});
   $('dEdit').onclick=()=>{$('detScrim').hidden=true;openForm(r)};
   $('dToggle').onclick=async()=>{try{await updateDoc(doc(db,'expenses',id),{status:r.status==='done'?'pending':'done'});$('detScrim').hidden=true;toast('已更新')}catch(e){toast('更新失敗：'+errMsg(e))}};
   $('dDel').onclick=()=>{
@@ -597,9 +597,17 @@ function openDetail(id){
     $('dYes').onclick=async()=>{try{await deleteDoc(doc(db,'expenses',id));if(r.hasPhoto)deleteDoc(doc(db,'photos',id)).catch(()=>{});$('detScrim').hidden=true;toast('已刪除')}catch(e){toast('刪除失敗：'+errMsg(e))}};
   };
 }
+// App 內全螢幕看相（唔開新頁面，避免喺主畫面 App 回唔到去）
+function openViewer(src){
+  const v=$('viewer'),im=$('viewerImg');im.src=src;im.classList.remove('zoom');v.hidden=false;v.scrollTo(0,0);
+}
+function closeViewer(){$('viewer').hidden=true;$('viewerImg').removeAttribute('src')}
+$('viewerClose').onclick=closeViewer;
+$('viewerImg').onclick=()=>$('viewerImg').classList.toggle('zoom');
+$('viewer').onclick=e=>{if(e.target===$('viewer'))closeViewer()};
 $('detClose').onclick=()=>$('detScrim').hidden=true;
 $('detScrim').onclick=e=>{if(e.target===$('detScrim'))$('detScrim').hidden=true};
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('formScrim').hidden)closeForm();else if(!$('detScrim').hidden)$('detScrim').hidden=true;else if(!$('setScrim').hidden)$('setScrim').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('viewer').hidden){closeViewer();return}if(!$('formScrim').hidden)closeForm();else if(!$('detScrim').hidden)$('detScrim').hidden=true;else if(!$('setScrim').hidden)$('setScrim').hidden=true});
 
 // ---------- settings ----------
 $('setBtn').onclick=()=>{

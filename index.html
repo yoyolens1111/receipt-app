@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans+KR:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=19">
+<link rel="stylesheet" href="styles.css?v=20">
 </head>
 <body>
 <div id="setupView" class="setup" hidden>
@@ -193,12 +193,16 @@
   </div>
 </div>
 
+<div id="viewer" class="viewer" hidden role="dialog" aria-modal="true" aria-label="收據相片">
+  <button id="viewerClose" class="viewer-close" aria-label="關閉">✕</button>
+  <img id="viewerImg" alt="收據相片（撳一下放大／縮細）">
+</div>
 <div class="toast" id="toast" hidden></div>
 
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="config.js?v=19"></script>
-<script type="module" src="app.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script type="module" src="app.js?v=20"></script>
 </body>
 </html>
