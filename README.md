@@ -129,6 +129,6 @@ config.js         Firebase 連線設定
 firestore.rules   資料庫權限規則
 firebase.json, .firebaserc            Firebase Hosting 設定
 manifest.webmanifest, sw.js, icons/   PWA 設定（加至主畫面用）
-.github/workflows/pages.yml            自動發佈到 GitHub Pages
+（GitHub Pages 由 GitHub 內置的 Deploy from branch 自動發佈）
 .github/workflows/firebase-hosting.yml 自動發佈到 Firebase Hosting（設定金鑰後才會啟動）
 ```
