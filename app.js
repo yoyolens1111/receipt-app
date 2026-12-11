@@ -8,7 +8,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gst
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { getAI, getGenerativeModel, GoogleAIBackend, AgentPlatformBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
-import { docScan, detectBox } from './scan.js?v=20';
+import { docScan, detectBox } from './scan.js?v=21';
 
 const CATS=[
   {id:'food',zh:'餐飲食物',code:'6110',acct:'膳食及招待費'},
@@ -74,12 +74,14 @@ function subscribe(){
 const errMsg=e=>e?.code==='permission-denied'?'你沒有權限':e?.code==='unavailable'?'網絡中斷，恢復後會自動同步':(e?.message||'請再試');
 
 // ---------- shared row ----------
+// 開支日期，例如「12月5日（五）」
+const fmtDay=d=>{if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d))return '';const t=parseD(d);return (t.getMonth()+1)+'月'+t.getDate()+'日（'+'日一二三四五六'[t.getDay()]+'）'};
 function rowHtml(r){
   const c=cat(r.category);const u=imgUrl(r);
   const tags=[`<span class="tag"><span class="dot" style="background:var(${CAT_COLOR[c.id]})"></span>${esc(c.zh)}</span>`,...(r.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`)].join('');
   return `<button class="row" data-id="${esc(r.id)}">
     ${u?`<img class="thumb" src="${esc(u)}" alt="" loading="lazy">`:'<span class="thumb"></span>'}
-    <span class="rmain"><span class="rtitle">${esc(r.merchantZh||r.merchantOrig||'未命名商戶')}</span>
+    <span class="rmain"><span class="rdate num">${esc(fmtDay(r.date))}</span><span class="rtitle">${esc(r.merchantZh||r.merchantOrig||'未命名商戶')}</span>
       ${r.merchantOrig&&r.merchantOrig!==r.merchantZh?`<span class="rorig ko">${esc(r.merchantOrig)}</span>`:''}
       <span class="tags">${tags}</span></span>
     <span class="rright"><span class="hkd">${r.currency==='HKD'?'':'≈'}${fmtHKD(hkdOf(r))}</span>
