@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans+KR:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="styles.css?v=23">
 </head>
 <body>
 <div id="setupView" class="setup" hidden>
@@ -116,6 +116,7 @@
         <div class="chips"><button class="ghost" id="rePhoto" style="padding:4px 0">更換相片</button><button class="ghost" id="cropBtn" style="padding:4px 0" hidden>裁切</button><button class="ghost" id="origBtn" style="padding:4px 0" hidden>用原相片</button></div>
       </div>
     </div>
+    <div class="dupbox" id="fDup" hidden></div>
     <div class="form">
       <div class="field"><label for="fDate">日期</label><input id="fDate" type="date"></div>
       <div class="field"><label for="fCat">類別（會計科目）</label><select id="fCat"></select></div>
@@ -202,7 +203,7 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="config.js?v=21"></script>
-<script type="module" src="app.js?v=21"></script>
+<script src="config.js?v=23"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>

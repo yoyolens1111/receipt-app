@@ -8,7 +8,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gst
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, updatePassword } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, addDoc, setDoc, updateDoc, deleteDoc, getDoc, writeBatch } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import { getAI, getGenerativeModel, GoogleAIBackend, AgentPlatformBackend } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-ai.js';
-import { docScan, detectBox } from './scan.js?v=21';
+import { docScan, detectBox } from './scan.js?v=23';
 
 const CATS=[
   {id:'food',zh:'餐飲食物',code:'6110',acct:'膳食及招待費'},
@@ -275,6 +275,7 @@ function renderReports(){
 // ---------- form ----------
 $('fCat').innerHTML=CATS.map(c=>`<option value="${c.id}">${c.zh}</option>`).join('');
 $('fCur').innerHTML=CURS.map(c=>`<option value="${c[0]}">${c[0]}</option>`).join('');
+$('fDate').addEventListener('change',()=>checkDup());$('fAmt').addEventListener('change',()=>checkDup());$('fCur').addEventListener('change',()=>checkDup());
 function updHkd(){const a=parseFloat($('fAmt').value)||0,rt=parseFloat($('fRate').value)||0;$('fHkd').textContent='≈ '+fmtHKD(r2(a*rt))}
 $('fCur').onchange=()=>{$('fRate').value=rateOf($('fCur').value);updHkd()};
 $('fAmt').oninput=updHkd;$('fRate').oninput=updHkd;
@@ -288,7 +289,7 @@ $('fTags').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=b
 function repOptions(sel){$('fRep').innerHTML='<option value="">（未歸入報告）</option>'+reports.slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||'')).map(r=>`<option value="${esc(r.id)}" ${r.id===sel?'selected':''}>${esc(r.name)}</option>`).join('')}
 
 function openForm(r){
-  editing=r||null;pending=null;$('file').value='';$('origBtn').hidden=true;$('cropBtn').hidden=true;$('photoInfo').textContent='';
+  editing=r||null;pending=null;$('file').value='';$('fDup').hidden=true;$('fDup').innerHTML='';dupAmtCount=0;dupAmtAck=false;$('origBtn').hidden=true;$('cropBtn').hidden=true;$('photoInfo').textContent='';
   $('formTitle').textContent=r?'編輯收據':'新增收據';
   $('fItems').hidden=true;$('fStatusWrap').hidden=!r;
   if(r){
@@ -411,6 +412,43 @@ async function makePhoto(file,useScan,crop){
   if(useScan||crop){try{return {...await docScan(file,{maxSide:hd?2400:2000,maxBytes:hd?690000:450000,crop}),scanned:!!useScan}}catch(e){console.warn('scan failed',e)}}
   return {blob:hd?await shrink(file,2000,690000):await shrink(file),cropped:false,scanned:false};
 }
+// ---------- 防止重複 ----------
+// 檔案指紋（SHA-256）：完全相同的相片檔案
+async function fileHashOf(file){try{const b=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return ''}}
+// 影像指紋：24×32 灰階縮圖（標準化亮度及對比），同一張相的截圖、轉存、壓縮版本會非常接近
+function sigOf(src){return new Promise(res=>{const im=new Image();im.onload=()=>{try{
+  const W=24,H=32,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0,W,H);
+  const d=x.getImageData(0,0,W,H).data,g=[];for(let i=0;i<d.length;i+=4)g.push(.299*d[i]+.587*d[i+1]+.114*d[i+2]);
+  const m=g.reduce((a,b)=>a+b)/g.length,sd=Math.sqrt(g.reduce((a,b)=>a+(b-m)**2,0)/g.length)||1;
+  res(btoa(String.fromCharCode(...g.map(v=>Math.max(0,Math.min(255,Math.round(128+(v-m)/sd*40)))))))}catch(e){res('')}};im.onerror=()=>res('');im.src=src})}
+const IMG_DUP_DIST=2.5; // 平均差異少於 2.5 先當作同一張相（實測：轉存版本約 1.4，不同收據 4.7 以上）
+function sigDist(a,b){if(!a||!b)return 99;try{const x=atob(a),y=atob(b);if(x.length!==y.length)return 99;let s=0;for(let i=0;i<x.length;i++)s+=Math.abs(x.charCodeAt(i)-y.charCodeAt(i));return s/x.length}catch(e){return 99}}
+// 舊記錄冇原相指紋，就只用「同日同金額」檢查，避免誤判
+const rowImgSig=async r=>r.imgSig||''
+const dupLine=r=>`<li><button type="button" class="ghost dupOpen" data-id="${esc(r.id)}" style="padding:2px 0;text-align:left">${esc(fmtDay(r.date)||r.date)} · ${esc(r.merchantZh||r.merchantOrig||'未命名商戶')} · ${esc(fmtCur(r.amount,r.currency))}</button></li>`;
+// 檢查：相片重複（會阻止儲存）＋ 同日同金額（只提醒）
+let dupAmtCount=0,dupAmtAck=false;
+async function checkDup(){
+  const box=$('fDup');if(!box)return;
+  const others=rows.filter(r=>!editing||r.id!==editing.id);
+  let sameImg=[];
+  if(pending?.fileHash||pending?.imgSig){
+    for(const r of others){
+      if(pending.fileHash&&r.fileHash===pending.fileHash){sameImg.push(r);continue}
+      if(pending.imgSig&&r.hasPhoto&&sigDist(pending.imgSig,await rowImgSig(r))<IMG_DUP_DIST)sameImg.push(r);
+    }
+  }
+  const date=$('fDate').value,amt=parseFloat($('fAmt').value),cur=$('fCur').value;
+  const sameAmt=amt>0?others.filter(r=>r.date===date&&Number(r.amount)===amt&&r.currency===cur&&!sameImg.includes(r)):[];
+  if(pending)pending.dupBlock=sameImg.length>0;
+  dupAmtCount=sameAmt.length;
+  if(!sameImg.length&&!sameAmt.length){box.hidden=true;box.innerHTML='';return}
+  box.hidden=false;
+  box.innerHTML=(sameImg.length?`<strong>⚠️ 這張相片已經上載過</strong><ul>${sameImg.slice(0,3).map(dupLine).join('')}</ul>${pending?.dupOverride?'<span>已確認不是重複，可以儲存。</span>':'<button type="button" class="ghost" id="dupOverride" style="align-self:flex-start;padding:2px 0;text-decoration:underline">唔係重複，仍然儲存</button>'}`:'')
+    +(sameAmt.length?`<strong>可能重複：同一日已有相同金額的收據</strong><ul>${sameAmt.slice(0,3).map(dupLine).join('')}</ul><span>如果唔係同一張收據，可以照常儲存。</span>`:'');
+  $('dupOverride')&&($('dupOverride').onclick=()=>{pending.dupOverride=true;checkDup()});
+  box.querySelectorAll('.dupOpen').forEach(b=>b.onclick=()=>openDetail(b.dataset.id));
+}
 async function setPhoto(blob,orig,scanned,cropped,crop){
   const thumb=await toDataUrl(await shrink(blob,160,30000));
   const url=URL.createObjectURL(blob);
@@ -420,6 +458,9 @@ async function setPhoto(blob,orig,scanned,cropped,crop){
   $('prevImg').src=url;
   $('origBtn').hidden=false;
   $('origBtn').textContent=scanned?'用原相片（唔要掃描效果）':'用掃描效果';
+  // 指紋用原相計算（唔受掃描效果、裁切影響）
+  if(!pending.fileHash||pending.hashFor!==orig){pending.fileHash=await fileHashOf(orig);pending.imgSig=await sigOf(await toDataUrl(await shrink(orig,160,30000)));pending.hashFor=orig;pending.dupOverride=false}
+  checkDup();
   $('photoInfo').textContent=(crop?'已裁切':'未裁切')+' · '+(scanned?'已加強':'原相片')+' · '+Math.round(blob.size/1024)+' KB';
 }
 async function handleFile(file){
@@ -516,6 +557,7 @@ async function readAi(blob){
   }
 }
 function applyAi(o){
+  setTimeout(checkDup,0);
   if(o.date&&/^\d{4}-\d{2}-\d{2}$/.test(o.date))$('fDate').value=o.date;
   if(o.merchant_zh)$('fMerchZh').value=o.merchant_zh;
   if(o.merchant_orig)$('fMerchOrig').value=o.merchant_orig;
@@ -541,6 +583,9 @@ $('saveBtn').onclick=async()=>{
   if(!(amount>0)){toast('請填寫金額');$('fAmt').focus();return}
   if(!(rate>0)){toast('請填寫匯率');$('fRate').focus();return}
   if(!$('fDate').value){toast('請填寫日期');return}
+  await checkDup();
+  if(pending?.dupBlock&&!pending.dupOverride){toast('這張相片已經上載過，唔使再上載');$('fDup').scrollIntoView({block:'center',behavior:'smooth'});return}
+  if(dupAmtCount&&!dupAmtAck){dupAmtAck=true;toast('同一日已有相同金額的收據，確認唔係重複就再按一次儲存');$('fDup').scrollIntoView({block:'center',behavior:'smooth'});return}
   const t=$('tagIn')?.value.trim();if(t&&!formTags.includes(t))formTags.push(t.slice(0,20));
   const btn=$('saveBtn');btn.disabled=true;btn.textContent='儲存中…';
   try{
@@ -552,7 +597,7 @@ $('saveBtn').onclick=async()=>{
     const ref=editing?doc(db,'expenses',editing.id):doc(collection(db,'expenses'));
     if(pending?.blob){
       await setDoc(doc(db,'photos',ref.id),{data:await toDataUrl(pending.blob),by:me.uid,at:new Date().toISOString()});
-      data.thumb=pending.thumb;data.hasPhoto=true;data.photoBytes=Math.ceil(pending.blob.size*4/3)+30;
+      data.thumb=pending.thumb;data.hasPhoto=true;data.fileHash=pending.fileHash||'';data.imgSig=pending.imgSig||'';data.photoBytes=Math.ceil(pending.blob.size*4/3)+30;
     }
     if(editing){data.status=$('fStatus').value;await updateDoc(ref,data)}
     else await setDoc(ref,{items:[],thumb:'',hasPhoto:false,...data,status:'pending',createdBy:me.uid,createdByEmail:me.email||'',createdAt:new Date().toISOString()});
